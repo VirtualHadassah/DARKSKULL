@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Icon Forge</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#020202">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Inter:wght@300;400;600&display=swap');
+        
+        body { 
+            background-color: #020202; 
+            color: #d4d4d4; 
+            font-family: 'Inter', sans-serif;
+            background-image: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #020202 70%);
+            min-height: 100vh;
+        }
+        h1, h2, .cinzel { font-family: 'Cinzel', serif; }
+        
+        .icon-card { 
+            background: linear-gradient(180deg, #0a0a0a, #050505); 
+            border: 1px solid #1f1f1f; 
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.8);
+        }
+        
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .image-fade-in {
+            animation: fadeIn 1s ease-out forwards;
+            opacity: 0;
+        }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+    </style>
+</head>
+<body class="p-4 md:p-10 selection:bg-gray-800">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-12 pt-4">
+            <h1 class="text-4xl md:text-5xl font-black tracking-widest mb-4 text-white uppercase drop-shadow-lg">
+                Dark <span class="text-gray-500">Forge</span>
+            </h1>
+            <p class="text-gray-400 text-sm max-w-3xl mx-auto font-light leading-relaxed mb-8">
+                Type any app below to automatically engineer a custom, sinister concept for it. Build your queue, then forge them all at once.
+            </p>
+            
+            <div class="max-w-xl mx-auto mb-10 bg-[#0a0a0a] p-4 rounded-xl border border-[#222] shadow-2xl">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="custom-app-input" placeholder="Enter app name" 
+                        class="flex-1 bg-[#111] text-white border border-[#333] px-4 py-3 rounded focus:outline-none focus:border-gray-500 font-mono text-sm placeholder-gray-600 transition-colors"
+                        onkeypress="if(event.key === 'Enter') addCustomApp()">
+                    <button id="add-btn" onclick="addCustomApp()" class="bg-gray-800 hover:bg-gray-700 text-white px-6 py-3 rounded font-bold uppercase tracking-widest text-xs cinzel transition-colors whitespace-nowrap flex items-center justify-center gap-2">
+                        Add to Forge
+                    </button>
+                </div>
+                <div id="add-status" class="text-xs font-mono text-gray-500 mt-3 h-4 uppercase tracking-wider text-left pl-1"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button id="generate-btn" onclick="startGeneration()" class="bg-white text-black hover:bg-gray-200 font-bold py-4 px-8 rounded-sm shadow-[0_0_20px_rgba(255,255,255,0.15)] transition-all active:scale-95 flex items-center gap-3 uppercase tracking-widest text-sm cinzel">
+                    Forge High-Fidelity Icons
+                </button>
+                
+                <button id="download-btn" onclick="downloadZip()" class="hidden bg-transparent border border-gray-500 text-white hover:bg-gray-900 font-bold py-4 px-8 rounded-sm transition-all active:scale-95 flex items-center gap-3 uppercase tracking-widest text-sm cinzel">
+                    Download Compiled .ZIP
+                </button>
+            </div>
+            <div id="status-message" class="text-sm font-mono h-6 text-gray-500 uppercase tracking-widest mt-6">Awaiting Command</div>
+        </header>
+
+        <div class="mb-4 border-b border-[#222] pb-2 flex justify-between items-end px-2">
+            <h2 class="text-xl font-bold uppercase tracking-widest text-gray-400 cinzel">The Forge Queue</h2>
+            <span class="text-gray-600 text-xs font-mono uppercase tracking-widest" id="icon-count">0 Queued</span>
+        </div>
+        <div id="icon-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6 pb-12">
+            </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // Insert API Key Here
+        const baseStyle = "Masterpiece, extremely detailed dark fantasy digital painting, highly artistic macabre skull, monochromatic deep blacks and tarnished metallic silvers with subtle eerie rim lighting, 8k resolution, centered on a pure pitch black background, hyper-realistic intricate texture, icon design.";
+
+        const apps = [
+            { name: "Camera", prompt: "featuring a massive, hyper-detailed mechanical camera lens aperture as its dominant eye socket, surrounded by fractured glass", base64: null },
+            { name: "Messages", prompt: "shattering into a swarm of floating, jagged dark glass shards resembling sharp speech bubbles", base64: null }
+        ];
+
+        function renderGrid() {
+            const grid = document.getElementById('icon-grid');
+            document.getElementById('icon-count').innerText = `${apps.length} Queued`;
+            grid.innerHTML = ''; 
+            
+            apps.forEach((app, index) => {
+                const card = document.createElement('div');
+                card.className = "icon-card flex flex-col items-center p-4 rounded-xl relative overflow-hidden group transition-all";
+                const imgDisplay = app.base64 ? `src="data:image/png;base64,${app.base64}" class="absolute inset-0 w-full h-full object-cover rounded-lg image-fade-in"` : `class="hidden absolute inset-0 w-full h-full object-cover rounded-lg"`;
+                const promptSnippet = app.prompt.substring(0, 40) + "...";
+
+                card.innerHTML = `
+                    <div class="w-full aspect-square mb-4 bg-[#080808] rounded-lg border border-[#111] flex items-center justify-center relative overflow-hidden">
+                        <div id="overlay-${index}" class="absolute flex flex-col items-center justify-center inset-0 z-10 transition-opacity duration-300 ${app.base64 ? 'opacity-0 hidden' : 'opacity-100'} bg-[#0a0a0a]">
+                            <span class="text-[10px] text-gray-600 font-mono tracking-widest uppercase text-center px-2">Queued</span>
+                        </div>
+                        <img id="img-${index}" ${imgDisplay} alt="${app.name} icon" />
+                    </div>
+                    <div class="text-center w-full">
+                        <div class="text-gray-300 text-xs font-bold tracking-widest uppercase cinzel truncate w-full px-1" title="${app.name}">${app.name}</div>
+                        <div class="text-[#444] text-[9px] font-mono tracking-wider truncate w-full px-1 mt-1" title="${app.prompt}">${promptSnippet}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function getDynamicPrompt(appName) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            const systemPrompt = "You create extremely short, highly descriptive fragments to be appended to a master image generation prompt.";
+            const userPrompt = `Create a concept for a dark macabre skull icon representing the app '${appName}'. Describe ONLY the specific physical alterations, materials, and thematic elements applied to the skull to represent this app's core function. Keep it to ONE short descriptive sentence fragment.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error("Failed to engineer prompt");
+            
+            const result = await response.json();
+            let generatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            return generatedText.replace(/^["']|["']$/g, '').trim().replace(/\.$/, '');
+        }
+
+        async function addCustomApp() {
+            const inputEl = document.getElementById('custom-app-input');
+            const appName = inputEl.value.trim();
+            const btn = document.getElementById('add-btn');
+            const status = document.getElementById('add-status');
+
+            if(!appName) return;
+
+            const originalBtnHtml = btn.innerHTML;
+            btn.innerHTML = `<div class="spinner border-t-white border-[2px] w-4 h-4"></div> Designing...`;
+            btn.disabled = inputEl.disabled = true;
+            status.innerText = `Engineering concept for ${appName}...`;
+
+            try {
+                const customPrompt = await getDynamicPrompt(appName);
+                apps.unshift({ name: appName, prompt: customPrompt, base64: null });
+                renderGrid();
+                inputEl.value = '';
+                status.innerText = `Success. Concept injected.`;
+            } catch(e) {
+                status.innerText = `Error engineering concept.`;
+            } finally {
+                btn.innerHTML = originalBtnHtml;
+                btn.disabled = inputEl.disabled = false;
+            }
+        }
+
+        async function generateImage(prompt) {
+            const fullPrompt = `${baseStyle} ${prompt}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict?key=${apiKey}`;
+            const payload = { instances: { prompt: fullPrompt }, parameters: { sampleCount: 1 } };
+            
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            
+            const result = await response.json();
+            return result.predictions[0].bytesBase64Encoded;
+        }
+
+        async function startGeneration() {
+            const status = document.getElementById('status-message');
+            const itemsToForge = apps.filter(app => !app.base64);
+            let forgedThisSession = 0;
+
+            for (let i = 0; i < apps.length; i++) {
+                if (apps[i].base64) continue; 
+
+                const overlay = document.getElementById(`overlay-${i}`);
+                const imgEl = document.getElementById(`img-${i}`);
+                overlay.innerHTML = `<div class="spinner"></div>`;
+                
+                try {
+                    status.innerText = `Forging ${apps[i].name}...`;
+                    const base64Data = await generateImage(apps[i].prompt);
+                    apps[i].base64 = base64Data;
+                    forgedThisSession++;
+                    
+                    imgEl.src = `data:image/png;base64,${base64Data}`;
+                    imgEl.classList.remove('hidden');
+                    imgEl.classList.add('image-fade-in');
+                    overlay.style.opacity = '0';
+                    setTimeout(() => overlay.classList.add('hidden'), 300);
+                } catch (error) {
+                    overlay.innerHTML = `<span class="text-red-500 text-[10px] text-center px-2">Failed</span>`;
+                }
+            }
+            if (forgedThisSession > 0) document.getElementById('download-btn').classList.remove('hidden');
+            status.innerText = `Sequence complete.`;
+        }
+
+        async function downloadZip() {
+            const dlBtn = document.getElementById('download-btn');
+            const originalHtml = dlBtn.innerHTML;
+            dlBtn.innerHTML = `Packaging Archive...`;
+            dlBtn.disabled = true;
+
+            try {
+                const zip = new JSZip();
+                const folder = zip.folder("Masterpiece_Skull_Icons");
+                apps.forEach(app => {
+                    if (app.base64) folder.file(`${app.name.toLowerCase().replace(/\s+/g, '_')}.png`, app.base64, {base64: true});
+                });
+                const content = await zip.generateAsync({type:"blob"});
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = "Masterpiece_Skull_Icon_Pack.zip";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } finally {
+                dlBtn.innerHTML = originalHtml;
+                dlBtn.disabled = false;
+            }
+        }
+
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered', reg))
+                    .catch(err => console.error('Service Worker registration failed', err));
+            });
+        }
+
+        window.onload = renderGrid;
+    </script>
+</body>
+</html>
